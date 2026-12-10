@@ -29,6 +29,7 @@ func Auth(conn types.Conn) gin.HandlerFunc {
 		}
 		c.Set("uuid", uuid)
 		c.Set("role", role)
+		c.Set("token", session)
 		c.Next()
 	}
 }

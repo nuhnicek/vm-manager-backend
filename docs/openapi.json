@@ -61,7 +61,7 @@
     "/auth/login": {
       "post": {
         "summary": "Authenticate user",
-        "description": "Validates user credentials against MongoDB (SHA-256 hashed password) and creates an ephemeral 1-hour session token in Redis.",
+        "description": "Validates credentials against MongoDB (bcrypt; legacy SHA-256 hashes are upgraded on login) and creates a session token in Redis. Sessions expire after 1 hour without requests and at most 12 hours after login. After 5 failed attempts an account is locked for 15 minutes; 30 failures from one IP block that IP.",
         "tags": [
           "Authentication"
         ],
@@ -106,6 +106,38 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many failed attempts for this account or IP. See the Retry-After header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "End the current session",
+        "description": "Deletes the caller's session token so it stops working immediately.",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logged out"
+          },
+          "401": {
+            "description": "Missing or invalid session token"
           }
         }
       }
@@ -3039,7 +3071,7 @@
         "properties": {
           "message": {
             "type": "string",
-            "example": "IP adresa byla \u00fasp\u011b\u0161n\u011b nastavena"
+            "example": "IP adresa byla úspěšně nastavena"
           },
           "vmid": {
             "type": "integer",

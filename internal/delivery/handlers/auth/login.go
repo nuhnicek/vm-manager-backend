@@ -70,3 +70,17 @@ func Login(conn types.Conn) gin.HandlerFunc {
 		})
 	}
 }
+
+// Logout ends the caller's session on the server.
+func Logout(conn types.Conn) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		token := c.GetString("token")
+		if token != "" {
+			if err := auth.EndSession(token, conn); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "logout failed"})
+				return
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "logged out"})
+	}
+}

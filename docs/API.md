@@ -13,6 +13,7 @@ Comprehensive API documentation for the **Lab411** virtual laboratory backend se
 - [API Endpoints Summary](#api-endpoints-summary)
 - [1. System & Authentication](#1-system--authentication)
   - [POST /auth/login](#post-authlogin)
+  - [POST /auth/logout](#post-authlogout)
   - [GET /ping](#get-ping)
 - [2. Virtual Machines](#2-virtual-machines)
   - [GET /vms](#get-vms)
@@ -109,7 +110,9 @@ Provide the token using either method:
    GET /vms/console/ws?vmid=105&token=<session_token>
    ```
 
-Tokens are valid for **1 hour** from creation and are stored in Redis (`session:<uuid>` mapping to `<user_uuid>:<role>:<email>`).
+Tokens are random 256-bit values stored in Redis (key: the token, value: `<user_uuid>|<role>|<issued_unix>`). A session expires after **1 hour without requests** and at most **12 hours after login**; `POST /auth/logout` ends it immediately.
+
+Failed logins are rate-limited: 5 failures lock the account for 15 minutes and 30 failures from one IP block that IP (`429` with `Retry-After`).
 
 ### Role-Based Access Control (RBAC)
 
@@ -187,7 +190,7 @@ Tokens are valid for **1 hour** from creation and are stored in Redis (`session:
 
 ### POST /auth/login
 
-Authenticates a user with email or username and password against MongoDB (passwords hashed using SHA-256). Generates a random session UUID cached in Redis with a 1-hour expiration.
+Authenticates a user with email or username and password against MongoDB (passwords hashed with bcrypt; accounts with legacy SHA-256 hashes are upgraded on their next login). Creates a random session token in Redis (1 hour idle timeout, 12 hours maximum).
 
 - **Access**: Public
 - **Request Body**:
@@ -203,7 +206,7 @@ Authenticates a user with email or username and password against MongoDB (passwo
   ```json
   {
     "message": "Login successful",
-    "token": "d741cbef-81a1-4328-9177-3bc8c8699b0c",
+    "token": "9f2c…64 hex characters…a01e",
     "user": "student@lab411.cz",
     "role": "student",
     "uuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
@@ -213,6 +216,18 @@ Authenticates a user with email or username and password against MongoDB (passwo
 - **Errors**:
   - `400 Bad Request`: `{"error": "username and password required"}`
   - `401 Unauthorized`: `{"error": "invalid username or password"}`
+  - `429 Too Many Requests`: `{"error": "too many failed login attempts, try again later", "retry_after_seconds": 840}` (also sets `Retry-After`)
+
+---
+
+### POST /auth/logout
+
+Ends the caller's session; the token stops working immediately.
+
+- **Access**: Any authenticated user
+- **Response `200 OK`**: `{"message": "logged out"}`
+- **Errors**:
+  - `401 Unauthorized`: missing or invalid token
 
 ---
 

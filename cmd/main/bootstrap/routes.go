@@ -25,6 +25,7 @@ func RegisterRouter(router *gin.Engine, conn types.Conn) {
 
 	router.GET("/ping", middleware.Auth(conn), handlers.Main(conn))
 	router.POST("/auth/login", auth.Login(conn))
+	router.POST("/auth/logout", middleware.Auth(conn), auth.Logout(conn))
 	router.GET("/nodes", middleware.Auth(conn), vms.ListNodes(conn))
 	router.GET("/vms", middleware.Auth(conn), vms.List(conn))
 	router.GET("/vms/templates", middleware.Auth(conn), vms.ListTemplates(conn))

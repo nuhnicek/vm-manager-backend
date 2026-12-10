@@ -65,12 +65,7 @@ func Login(identifier string, password string, conn types.Conn) (error, string, 
 	}
 	user.Role = role
 
-	token, err := pkg.NewSessionToken()
-	if err != nil {
-		return err, "", user
-	}
-	sessionData := user.UUID + "|" + role
-	err = conn.Redis.Set(context.Background(), token, sessionData, 1*time.Hour).Err()
+	token, err := CreateSession(context.Background(), conn.Redis, user.UUID, role, time.Now())
 	if err != nil {
 		return err, "", user
 	}
@@ -79,6 +74,8 @@ func Login(identifier string, password string, conn types.Conn) (error, string, 
 
 // dummyHash is a bcrypt hash of a random string, used to equalise timing for unknown users.
 var dummyHash, _ = pkg.HashPassword("lab411-timing-equaliser")
+
+func newToken() (string, error) { return pkg.NewSessionToken() }
 
 func GetUserByUUID(conn types.Conn, uuid string) (*UserDocument, error) {
 	var user UserDocument
