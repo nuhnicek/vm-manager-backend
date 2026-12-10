@@ -420,4 +420,3 @@ func (p *PVENodePool) GetNodes(ctx context.Context) []*proxmox.Node {
 	}
 	return nodes
 }
-

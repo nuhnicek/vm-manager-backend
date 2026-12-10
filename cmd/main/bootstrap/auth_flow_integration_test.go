@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"vm-manager-backend/internal/core/audit"
 	"vm-manager-backend/internal/core/auth"
 	"vm-manager-backend/internal/testutil"
 	"vm-manager-backend/pkg"
@@ -38,6 +39,20 @@ func TestAuthFlowIntegration(t *testing.T) {
 	}
 	conn := types.Conn{Mongo: mongoClient, Redis: rdb}
 	ctx := context.Background()
+	if err := audit.EnsureIndexes(ctx, mongoClient); err != nil {
+		t.Fatalf("audit indexes: %v", err)
+	}
+	if err := audit.EnsureIndexes(ctx, mongoClient); err != nil {
+		t.Fatalf("audit indexes must be idempotent: %v", err)
+	}
+	t.Setenv("AUDIT_RETENTION_DAYS", "30")
+	if err := audit.EnsureIndexes(ctx, mongoClient); err != nil {
+		t.Fatalf("changing retention must update the TTL index: %v", err)
+	}
+	t.Setenv("AUDIT_RETENTION_DAYS", "")
+	if err := audit.EnsureIndexes(ctx, mongoClient); err != nil {
+		t.Fatalf("restoring retention: %v", err)
+	}
 
 	email := "auth-flow-" + uuid.NewString()[:8] + "@test.invalid"
 	userUUID := uuid.NewString()
@@ -127,6 +142,61 @@ func TestAuthFlowIntegration(t *testing.T) {
 	w = login("Heslo123!")
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
 		t.Fatalf("expected 429 with Retry-After, got %d %v", w.Code, w.Header())
+	}
+
+	// Audit log: logins were recorded (asynchronously) without the password.
+	auditColl := mongoClient.Database("lab411").Collection("audit")
+	t.Cleanup(func() {
+		auditColl.DeleteMany(ctx, bson.M{"$or": []bson.M{{"actor_uuid": userUUID}, {"details.email": email}}})
+	})
+	var okLogins, failedLogins int64
+	for i := 0; i < 40; i++ {
+		okLogins, _ = auditColl.CountDocuments(ctx, bson.M{"action": "auth.login", "actor_uuid": userUUID, "success": true})
+		failedLogins, _ = auditColl.CountDocuments(ctx, bson.M{"action": "auth.login", "details.email": email, "success": false})
+		if okLogins >= 2 && failedLogins >= 7 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if okLogins < 2 || failedLogins < 7 {
+		t.Fatalf("audit: expected >=2 successful and >=7 failed logins, got %d and %d", okLogins, failedLogins)
+	}
+	if n, _ := auditColl.CountDocuments(ctx, bson.M{"details.password": bson.M{"$exists": true}}); n != 0 {
+		t.Fatalf("audit stored %d passwords", n)
+	}
+	if n, _ := auditColl.CountDocuments(ctx, bson.M{"action": "auth.logout", "actor_uuid": userUUID}); n != 1 {
+		t.Fatalf("audit: logout not recorded (%d)", n)
+	}
+
+	// Teachers can read the log, filtered by the student's e-mail; students cannot.
+	teacherToken, err := auth.CreateSession(ctx, rdb, "teacher-"+userUUID, "teacher", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	studentToken, _ := auth.CreateSession(ctx, rdb, userUUID, "student", time.Now())
+	t.Cleanup(func() { rdb.Del(ctx, teacherToken, studentToken) })
+	if w := call(http.MethodGet, "/teacher/audit", studentToken, "", nil); w.Code != http.StatusForbidden {
+		t.Fatalf("student read the audit log: %d", w.Code)
+	}
+	w = call(http.MethodGet, "/teacher/audit?actor="+email+"&limit=500", teacherToken, "", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("teacher audit list: %d %s", w.Code, w.Body)
+	}
+	var list struct {
+		Events []struct {
+			Action     string `json:"action"`
+			ActorEmail string `json:"actor_email"`
+			Success    bool   `json:"success"`
+		} `json:"events"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &list)
+	var sawEmail, sawFailure bool
+	for _, e := range list.Events {
+		sawEmail = sawEmail || e.ActorEmail == email
+		sawFailure = sawFailure || (e.Action == "auth.login" && !e.Success)
+	}
+	if !sawEmail || !sawFailure {
+		t.Fatalf("filtered list should include the user's own actions (with e-mail) and failed logins: %s", w.Body)
 	}
 
 	// CORS: only the configured origin is allowed.

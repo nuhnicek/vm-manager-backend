@@ -116,4 +116,3 @@ func FindVMInConn(ctx context.Context, conn types.Conn, vmid int, targetNodes ..
 	}
 	return FindVMNode(ctx, conn.Proxmox, vmid, targetNodes...)
 }
-

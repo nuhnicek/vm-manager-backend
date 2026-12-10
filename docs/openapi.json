@@ -2683,6 +2683,93 @@
           }
         }
       }
+    },
+    "/teacher/audit": {
+      "get": {
+        "summary": "List audit log events",
+        "description": "Returns audit log events (logins, VM, network and project changes, console sessions, teacher actions), newest first. Passwords, tokens and clipboard contents are never recorded. Teachers and admins only.",
+        "tags": [
+          "Teacher Administration"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "actor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "E-mail, username or UUID (substring match). Also matches the identifier typed at failed logins."
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Exact action (e.g. vm.start) or a prefix ending in '.' (e.g. vm.)."
+          },
+          {
+            "name": "failed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Only failed requests."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Paging: only events older than this time (the time of the last event already shown)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEvent"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid 'before' value"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Not a teacher"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4053,6 +4140,57 @@
           "error_message": {
             "type": "string",
             "example": ""
+          }
+        }
+      },
+      "AuditEvent": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor_uuid": {
+            "type": "string"
+          },
+          "actor_role": {
+            "type": "string"
+          },
+          "actor_email": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "example": "vm.start"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "status": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "description": "For console sessions: how long the console was open."
           }
         }
       }

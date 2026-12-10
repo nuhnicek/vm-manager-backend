@@ -3,6 +3,9 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"log"
+	"time"
+	"vm-manager-backend/internal/core/audit"
 	"vm-manager-backend/internal/core/balancer"
 	"vm-manager-backend/internal/core/labs"
 	"vm-manager-backend/types"
@@ -71,6 +74,12 @@ func Initialize(router *gin.Engine) (error, types.Config) {
 	conn.NodePool = nodePool
 
 	_ = labs.SeedDefaultLabs(conn)
+
+	idxCtx, cancelIdx := context.WithTimeout(context.Background(), 10*time.Second)
+	if err := audit.EnsureIndexes(idxCtx, conn.Mongo); err != nil {
+		log.Printf("audit: creating indexes failed: %v", err)
+	}
+	cancelIdx()
 
 	if err := ConfigureTrustedProxies(router); err != nil {
 		return fmt.Errorf("invalid TRUSTED_PROXIES: %w", err), config

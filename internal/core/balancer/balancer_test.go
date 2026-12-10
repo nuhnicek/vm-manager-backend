@@ -98,13 +98,13 @@ func TestNodeScoringAndPlacement(t *testing.T) {
 		Client:   client1,
 		NodeName: "pve4",
 		Telemetry: types.NodeTelemetry{
-			NodeID:        "node-4",
-			NodeName:      "pve4",
-			IsOnline:      true,
-			TotalRAMMB:    131072,
-			FreeRAMMB:     90000,
-			Templates:     []int{999},
-			LastUpdated:   time.Now(),
+			NodeID:      "node-4",
+			NodeName:    "pve4",
+			IsOnline:    true,
+			TotalRAMMB:  131072,
+			FreeRAMMB:   90000,
+			Templates:   []int{999},
+			LastUpdated: time.Now(),
 		},
 	}
 

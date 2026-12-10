@@ -1320,3 +1320,41 @@ curl -s -X POST http://localhost:8080/labs/deploy \
   -H "Content-Type: application/json" \
   -d '{"template_id": "671cb0a84d123e4567890abc", "lab_prefix": "team1"}'
 ```
+
+---
+
+## Audit log
+
+Every login (successful or not), logout, VM / network / project / lab change, console session and
+teacher action is recorded in the Mongo `audit` collection: time, user, role, client IP, action,
+target (path parameters and non-secret request fields), HTTP status and duration. Passwords,
+tokens, clipboard contents and other secret-looking fields are never stored. Console WebSocket
+sessions are recorded when they close, with `duration_ms` showing how long they were open.
+Entries are deleted after `AUDIT_RETENTION_DAYS` (default 365).
+
+### GET /teacher/audit
+
+- **Access**: Teacher / admin
+- **Query parameters**: `actor` (e-mail, username or UUID, substring), `action` (e.g. `vm.start`,
+  or a prefix like `vm.`), `failed=1`, `before` (RFC 3339 time, for paging), `limit` (≤ 500)
+- **Response `200 OK`**:
+  ```json
+  {
+    "events": [
+      {
+        "time": "2026-12-10T09:14:03Z",
+        "actor_uuid": "a1b2c3d4-…",
+        "actor_role": "student",
+        "actor_email": "student@lab411.cz",
+        "ip": "10.0.20.31",
+        "action": "vm.start",
+        "method": "POST",
+        "path": "/vms/start",
+        "details": { "vmid": 105 },
+        "status": 200,
+        "success": true,
+        "duration_ms": 812
+      }
+    ]
+  }
+  ```

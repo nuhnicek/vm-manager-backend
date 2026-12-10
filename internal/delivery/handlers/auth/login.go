@@ -53,6 +53,9 @@ func Login(conn types.Conn) gin.HandlerFunc {
 			return
 		}
 		limiter.RecordSuccess(ctx, identifier)
+		// Identify the actor for the audit log.
+		c.Set("uuid", userDoc.UUID)
+		c.Set("role", userDoc.Role)
 		role := userDoc.Role
 		if role == "" {
 			if userDoc.IsTeacher {
