@@ -46,7 +46,11 @@ func (m *memStore) Expire(ctx context.Context, key string, d time.Duration) *red
 }
 func (m *memStore) TTL(ctx context.Context, key string) *redis.DurationCmd {
 	cmd := redis.NewDurationCmd(ctx, time.Second)
-	cmd.SetVal(m.ttl[key])
+	if d, ok := m.ttl[key]; ok {
+		cmd.SetVal(d)
+	} else {
+		cmd.SetVal(-1) // key without expiry, as Redis reports it
+	}
 	return cmd
 }
 func (m *memStore) Del(ctx context.Context, keys ...string) *redis.IntCmd {
@@ -107,5 +111,17 @@ func TestLimiterFailsOpen(t *testing.T) {
 	m.fail = true
 	if blocked, _ := (LoginLimiter{Store: m}).Blocked(context.Background(), "a@b.cz", "1.1.1.1"); blocked {
 		t.Fatal("store errors must not block logins")
+	}
+}
+
+func TestLimiterRepairsMissingExpiry(t *testing.T) {
+	ctx := context.Background()
+	m := newMem()
+	l := LoginLimiter{Store: m}
+	l.RecordFailure(ctx, "a@b.cz", "1.1.1.1")
+	delete(m.ttl, accountKey("a@b.cz")) // simulate the first Expire call failing
+	l.RecordFailure(ctx, "a@b.cz", "1.1.1.1")
+	if m.ttl[accountKey("a@b.cz")] != FailureWindow {
+		t.Fatal("a counter without expiry must get one on the next failure")
 	}
 }

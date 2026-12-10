@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 	"vm-manager-backend/internal/core/balancer"
 	"vm-manager-backend/internal/core/labs"
 	"vm-manager-backend/types"
@@ -71,6 +72,9 @@ func Initialize(router *gin.Engine) (error, types.Config) {
 
 	_ = labs.SeedDefaultLabs(conn)
 
+	if err := ConfigureTrustedProxies(router); err != nil {
+		return fmt.Errorf("invalid TRUSTED_PROXIES: %w", err), config
+	}
 	RegisterRouter(router, conn)
 	return nil, config
 }

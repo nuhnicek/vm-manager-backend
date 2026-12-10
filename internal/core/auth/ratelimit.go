@@ -58,7 +58,13 @@ func (l LoginLimiter) Blocked(ctx context.Context, identifier, ip string) (bool,
 // RecordFailure counts a failed attempt for the account and the IP.
 func (l LoginLimiter) RecordFailure(ctx context.Context, identifier, ip string) {
 	for _, key := range []string{accountKey(identifier), ipKey(ip)} {
-		if n, err := l.Store.Incr(ctx, key).Result(); err == nil && n == 1 {
+		if _, err := l.Store.Incr(ctx, key).Result(); err != nil {
+			continue
+		}
+		// Set the window whenever the key has no expiry (TTL -1), not only on the first
+		// increment: if that Expire call ever failed, the counter would otherwise never
+		// expire and the account or IP would stay blocked forever.
+		if ttl, err := l.Store.TTL(ctx, key).Result(); err != nil || ttl < 0 {
 			l.Store.Expire(ctx, key, FailureWindow)
 		}
 	}
