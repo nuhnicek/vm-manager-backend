@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+	"vm-manager-backend/internal/core/middleware"
 	"vm-manager-backend/internal/core/vms"
 	"vm-manager-backend/types"
 
@@ -14,9 +15,7 @@ import (
 )
 
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		return true
-	},
+	CheckOrigin:     middleware.CheckWebSocketOrigin,
 	ReadBufferSize:  262144,
 	WriteBufferSize: 262144,
 	Subprotocols:    []string{"binary"},

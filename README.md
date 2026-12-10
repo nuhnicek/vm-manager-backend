@@ -169,6 +169,9 @@ REDIS_URI=redis://localhost:6379/0
 PROXMOX_URI=https://<your-proxmox-ip>:8006/api2/json
 PROXMOX_USERNAME=root@pam
 PROXMOX_PASSWORD=your_proxmox_password
+
+# Browser origins allowed to call the API (the desktop app is always allowed)
+ALLOWED_ORIGINS=https://lab411.example.cz
 ```
 
 ### 3. Run the Server
