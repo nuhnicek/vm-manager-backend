@@ -3,6 +3,7 @@ package vms
 import (
 	"context"
 	"fmt"
+	"log"
 	"os/exec"
 	"strings"
 	"time"
@@ -659,12 +660,7 @@ func DeployCatalogItem(conn types.Conn, userUUID, role string, req types.DeployC
 	}
 
 	if selectedItem.CVEID != "" {
-		nodeIP := "10.0.10.2"
-		if targetNode == "pve3" {
-			nodeIP = "10.0.10.4"
-		} else if targetNode == "pve4" {
-			nodeIP = "10.0.10.5"
-		}
+		nodeIP := conn.NodeSSHHost(targetNode)
 
 		cvePort := selectedItem.Port
 		if cvePort == 0 {
@@ -698,7 +694,11 @@ cp /etc/issue /etc/motd
 echo "root:toor" | chpasswd
 '`, newVMID, newVMID, selectedItem.CVEID, cvePort, flagVal, selectedItem.Name, selectedItem.CVEID, selectedItem.CVSS, cvePort, exploitExample)
 
-		_ = exec.Command("ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", fmt.Sprintf("root@%s", nodeIP), initScript).Run()
+		if nodeIP == "" {
+			log.Printf("catalog: no SSH host known for node %q; CVE service in container %d was not configured (set NODE_SSH_HOSTS)", targetNode, newVMID)
+		} else if out, err := exec.Command("ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", fmt.Sprintf("root@%s", nodeIP), initScript).CombinedOutput(); err != nil {
+			log.Printf("catalog: configuring CVE service in container %d via %s failed: %v: %s", newVMID, nodeIP, err, strings.TrimSpace(string(out)))
+		}
 	}
 
 	if req.ProjectID != "" {

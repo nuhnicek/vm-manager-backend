@@ -3,7 +3,6 @@ package vms
 import (
 	"fmt"
 	"net"
-	"os"
 	"sync"
 	"time"
 	"vm-manager-backend/types"
@@ -42,10 +41,7 @@ var (
 )
 
 func getBackendHost() string {
-	if host := os.Getenv("BACKEND_IP"); host != "" {
-		return host
-	}
-	return "10.0.10.52"
+	return types.AdvertisedHost()
 }
 
 func StartExternalVNC(conn types.Conn, userUUID string, role string, vmid int, targetNode string) (*ExternalVNCInfo, error) {
