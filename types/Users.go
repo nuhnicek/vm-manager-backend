@@ -3,7 +3,7 @@ package types
 type UserDocument struct {
 	UUID     string `bson:"uuid" json:"uuid"`
 	Email    string `bson:"email" json:"email"`
-	Password string `bson:"password" json:"password"`
+	Password string `bson:"password" json:"-"` // never serialised to clients
 	Role     string `bson:"role,omitempty" json:"role"`
 }
 

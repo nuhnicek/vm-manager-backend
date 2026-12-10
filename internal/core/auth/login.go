@@ -2,8 +2,7 @@ package auth
 
 import (
 	"context"
-	"fmt"
-	"math/rand"
+	"errors"
 	"time"
 	"vm-manager-backend/pkg"
 	"vm-manager-backend/types"
@@ -20,24 +19,39 @@ type UserDocument struct {
 	IsTeacher bool   `bson:"is_teacher,omitempty" json:"is_teacher,omitempty"`
 }
 
+// ErrInvalidCredentials is returned for an unknown user or a wrong password,
+// without revealing which of the two it was.
+var ErrInvalidCredentials = errors.New("invalid credentials")
+
 func Login(identifier string, password string, conn types.Conn) (error, string, UserDocument) {
 	var user UserDocument
-	hashedPassword := pkg.SHA256(password)
 	filter := bson.M{
 		"$or": []bson.M{
 			{"email": identifier},
 			{"username": identifier},
 		},
-		"password": hashedPassword,
 	}
 
 	coll := conn.Mongo.Database("lab411").Collection("users")
 	err := coll.FindOne(context.TODO(), filter).Decode(&user)
 	if err != nil {
-		collUpper := conn.Mongo.Database("lab411").Collection("Users")
-		err = collUpper.FindOne(context.TODO(), filter).Decode(&user)
-		if err != nil {
-			return err, "", user
+		coll = conn.Mongo.Database("lab411").Collection("Users")
+		if err = coll.FindOne(context.TODO(), filter).Decode(&user); err != nil {
+			// Spend comparable time on unknown users so response timing
+			// does not reveal which accounts exist.
+			pkg.VerifyPassword(dummyHash, password)
+			return ErrInvalidCredentials, "", user
+		}
+	}
+
+	ok, needsUpgrade := pkg.VerifyPassword(user.Password, password)
+	if !ok {
+		return ErrInvalidCredentials, "", user
+	}
+	if needsUpgrade {
+		// Transparently move legacy SHA-256 hashes to bcrypt on successful login.
+		if newHash, herr := pkg.HashPassword(password); herr == nil {
+			_, _ = coll.UpdateOne(context.TODO(), bson.M{"uuid": user.UUID}, bson.M{"$set": bson.M{"password": newHash}})
 		}
 	}
 
@@ -51,7 +65,10 @@ func Login(identifier string, password string, conn types.Conn) (error, string, 
 	}
 	user.Role = role
 
-	token := pkg.SHA256(user.UUID + user.Email + fmt.Sprintf("%s", time.Now()) + fmt.Sprintf("%d", rand.Int()))
+	token, err := pkg.NewSessionToken()
+	if err != nil {
+		return err, "", user
+	}
 	sessionData := user.UUID + "|" + role
 	err = conn.Redis.Set(context.Background(), token, sessionData, 1*time.Hour).Err()
 	if err != nil {
@@ -59,6 +76,9 @@ func Login(identifier string, password string, conn types.Conn) (error, string, 
 	}
 	return nil, token, user
 }
+
+// dummyHash is a bcrypt hash of a random string, used to equalise timing for unknown users.
+var dummyHash, _ = pkg.HashPassword("lab411-timing-equaliser")
 
 func GetUserByUUID(conn types.Conn, uuid string) (*UserDocument, error) {
 	var user UserDocument

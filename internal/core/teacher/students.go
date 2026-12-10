@@ -83,10 +83,15 @@ func CreateStudent(conn types.Conn, email string, password string, role string) 
 		role = "student"
 	}
 
+	hashed, err := pkg.HashPassword(password)
+	if err != nil {
+		return nil, fmt.Errorf("failed to hash password: %w", err)
+	}
+
 	newUser := types.UserDocument{
 		UUID:     uuid.New().String(),
 		Email:    email,
-		Password: pkg.SHA256(password),
+		Password: hashed,
 		Role:     role,
 	}
 
@@ -123,11 +128,16 @@ func ResetStudentPassword(conn types.Conn, studentUUID string, newPassword strin
 		return fmt.Errorf("student uuid and new password cannot be empty")
 	}
 
+	hashed, err := pkg.HashPassword(newPassword)
+	if err != nil {
+		return fmt.Errorf("failed to hash password: %w", err)
+	}
+
 	coll := conn.Mongo.Database("lab411").Collection("users")
 	res, err := coll.UpdateOne(
 		context.TODO(),
 		bson.M{"uuid": studentUUID},
-		bson.M{"$set": bson.M{"password": pkg.SHA256(newPassword)}},
+		bson.M{"$set": bson.M{"password": hashed}},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to reset student password: %w", err)
