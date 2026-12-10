@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"time"
 	"vm-manager-backend/internal/core/audit"
 	"vm-manager-backend/internal/core/balancer"
 	"vm-manager-backend/internal/core/labs"
+	"vm-manager-backend/internal/delivery/web"
 	"vm-manager-backend/types"
 
 	"github.com/gin-gonic/gin"
@@ -85,5 +87,13 @@ func Initialize(router *gin.Engine) (error, types.Config) {
 		return fmt.Errorf("invalid TRUSTED_PROXIES: %w", err), config
 	}
 	RegisterRouter(router, conn)
+
+	// Web deployment: serve the built frontend from the same origin as the API.
+	if dir := os.Getenv("FRONTEND_DIR"); dir != "" {
+		if err := web.ServeFrontend(router, dir); err != nil {
+			return err, config
+		}
+		log.Printf("serving web frontend from %s", dir)
+	}
 	return nil, config
 }

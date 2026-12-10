@@ -81,3 +81,21 @@ func TestCORSHeaders(t *testing.T) {
 		t.Errorf("non-browser request: got %d, want 200", w.Code)
 	}
 }
+
+func TestSameOriginIsAllowed(t *testing.T) {
+	ConfigureOrigins("")
+	r := httptest.NewRequest(http.MethodGet, "/vms/console/ws", nil)
+	r.Host = "lab411.skola.cz"
+	r.Header.Set("Origin", "https://lab411.skola.cz")
+	if !CheckWebSocketOrigin(r) {
+		t.Error("page served by this server must be able to open consoles")
+	}
+	r.Header.Set("Origin", "https://lab411.skola.cz.evil.example")
+	if CheckWebSocketOrigin(r) {
+		t.Error("look-alike origin must be rejected")
+	}
+	r.Header.Set("Origin", "null")
+	if CheckWebSocketOrigin(r) {
+		t.Error("opaque origin must be rejected")
+	}
+}

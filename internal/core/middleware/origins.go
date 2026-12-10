@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -60,12 +61,20 @@ func OriginAllowed(origin string) bool {
 	return allowAny || allowedOrigins[strings.ToLower(strings.TrimRight(origin, "/"))]
 }
 
+// sameOrigin reports whether the Origin header names the host the request was sent to,
+// i.e. the page was served by this server (the web deployment).
+func sameOrigin(r *http.Request, origin string) bool {
+	u, err := url.Parse(origin)
+	return err == nil && u.Host != "" && strings.EqualFold(u.Host, r.Host)
+}
+
 // CheckWebSocketOrigin is a gorilla/websocket CheckOrigin function. Requests without an
 // Origin header come from non-browser clients (the desktop app's Go side, CLI tools) and
-// are allowed; they still have to pass token authentication.
+// are allowed; they still have to pass token authentication. Pages served by this server
+// itself (same origin) are allowed too.
 func CheckWebSocketOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
-	return origin == "" || OriginAllowed(origin)
+	return origin == "" || sameOrigin(r, origin) || OriginAllowed(origin)
 }
 
 // CORS sends CORS headers only for allowed origins. Disallowed browser origins get no
@@ -73,7 +82,7 @@ func CheckWebSocketOrigin(r *http.Request) bool {
 func CORS() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		origin := c.Request.Header.Get("Origin")
-		allowed := origin != "" && OriginAllowed(origin)
+		allowed := origin != "" && (sameOrigin(c.Request, origin) || OriginAllowed(origin))
 		if allowed {
 			h := c.Writer.Header()
 			h.Set("Access-Control-Allow-Origin", origin)
