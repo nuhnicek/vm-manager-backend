@@ -16,19 +16,22 @@ import (
 
 // Event is one recorded action.
 type Event struct {
-	Time       time.Time         `bson:"time" json:"time"`
-	ActorUUID  string            `bson:"actor_uuid,omitempty" json:"actor_uuid,omitempty"`
-	ActorRole  string            `bson:"actor_role,omitempty" json:"actor_role,omitempty"`
-	ActorEmail string            `bson:"-" json:"actor_email,omitempty"` // resolved when listing
-	IP         string            `bson:"ip" json:"ip"`
-	Action     string            `bson:"action" json:"action"`
-	Method     string            `bson:"method" json:"method"`
-	Path       string            `bson:"path" json:"path"`
-	Params     map[string]string `bson:"params,omitempty" json:"params,omitempty"`
-	Details    map[string]any    `bson:"details,omitempty" json:"details,omitempty"`
-	Status     int               `bson:"status" json:"status"`
-	Success    bool              `bson:"success" json:"success"`
-	DurationMs int64             `bson:"duration_ms" json:"duration_ms"`
+	Time       time.Time `bson:"time" json:"time"`
+	ActorUUID  string    `bson:"actor_uuid,omitempty" json:"actor_uuid,omitempty"`
+	ActorRole  string    `bson:"actor_role,omitempty" json:"actor_role,omitempty"`
+	ActorEmail string    `bson:"-" json:"actor_email,omitempty"` // resolved when listing
+	// TargetEmail is the affected user's e-mail for student.* actions and lab deployments
+	// (resolved when listing).
+	TargetEmail string            `bson:"-" json:"target_email,omitempty"`
+	IP          string            `bson:"ip" json:"ip"`
+	Action      string            `bson:"action" json:"action"`
+	Method      string            `bson:"method" json:"method"`
+	Path        string            `bson:"path" json:"path"`
+	Params      map[string]string `bson:"params,omitempty" json:"params,omitempty"`
+	Details     map[string]any    `bson:"details,omitempty" json:"details,omitempty"`
+	Status      int               `bson:"status" json:"status"`
+	Success     bool              `bson:"success" json:"success"`
+	DurationMs  int64             `bson:"duration_ms" json:"duration_ms"`
 }
 
 // Sink stores events. Record must not block the request for long.
@@ -227,4 +230,15 @@ func truncate(s string) string {
 		return s[:max] + "…"
 	}
 	return s
+}
+
+// TargetUserUUID returns the UUID of the user an event acted on, if any.
+func (e Event) TargetUserUUID() string {
+	if strings.HasPrefix(e.Action, "student.") && e.Params["id"] != "" {
+		return e.Params["id"]
+	}
+	if s, ok := e.Details["student_uuid"].(string); ok && s != "__ALL_STUDENTS__" {
+		return s
+	}
+	return ""
 }

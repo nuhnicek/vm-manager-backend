@@ -141,8 +141,11 @@ func regexpQuote(s string) string {
 
 // List returns matching events, newest first.
 func List(ctx context.Context, client *mongo.Client, q Query) ([]Event, error) {
-	if q.Limit <= 0 || q.Limit > 500 {
+	switch {
+	case q.Limit <= 0:
 		q.Limit = 100
+	case q.Limit > 500:
+		q.Limit = 500
 	}
 	cur, err := client.Database("lab411").Collection(CollectionName).Find(ctx, q.filter(),
 		options.Find().SetSort(bson.D{{Key: "time", Value: -1}}).SetLimit(int64(q.Limit)))

@@ -152,3 +152,20 @@ func TestQueryFilter(t *testing.T) {
 		t.Fatalf("prefix regex: %v", re)
 	}
 }
+
+func TestTargetUserUUID(t *testing.T) {
+	cases := []struct {
+		e    Event
+		want string
+	}{
+		{Event{Action: "student.reset_password", Params: map[string]string{"id": "s-1"}}, "s-1"},
+		{Event{Action: "lab.deploy", Details: map[string]any{"student_uuid": "s-2"}}, "s-2"},
+		{Event{Action: "lab.deploy", Details: map[string]any{"student_uuid": "__ALL_STUDENTS__"}}, ""},
+		{Event{Action: "project.delete", Params: map[string]string{"id": "p-1"}}, ""},
+	}
+	for _, c := range cases {
+		if got := c.e.TargetUserUUID(); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.e.Action, got, c.want)
+		}
+	}
+}

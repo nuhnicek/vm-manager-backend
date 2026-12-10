@@ -71,6 +71,9 @@ func List(conn types.Conn) gin.HandlerFunc {
 			if e.ActorUUID != "" {
 				uuidSet[e.ActorUUID] = true
 			}
+			if t := e.TargetUserUUID(); t != "" {
+				uuidSet[t] = true
+			}
 		}
 		if len(uuidSet) > 0 {
 			ids := make([]string, 0, len(uuidSet))
@@ -91,6 +94,7 @@ func List(conn types.Conn) gin.HandlerFunc {
 			}
 			for i := range events {
 				events[i].ActorEmail = emails[events[i].ActorUUID]
+				events[i].TargetEmail = emails[events[i].TargetUserUUID()]
 			}
 		}
 
