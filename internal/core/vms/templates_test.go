@@ -6,16 +6,16 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"vm-manager-backend/internal/testutil"
 	"vm-manager-backend/types"
 
 	"github.com/gorilla/websocket"
-	"github.com/joho/godotenv"
 	"github.com/luthermonson/go-proxmox"
 	"github.com/redis/go-redis/v9"
 )
 
 func TestLiveProxmoxTemplates(t *testing.T) {
-	_ = godotenv.Load("../../../.env")
+	testutil.RequireIntegration(t, "PROXMOX_URI", "PROXMOX_USERNAME", "PROXMOX_PASSWORD")
 	user := os.Getenv("PROXMOX_USERNAME")
 	pass := os.Getenv("PROXMOX_PASSWORD")
 	rawURI := os.Getenv("PROXMOX_URI")
@@ -63,7 +63,7 @@ func TestLiveProxmoxTemplates(t *testing.T) {
 }
 
 func TestLiveVNCProxyVM108(t *testing.T) {
-	_ = godotenv.Load("../../../.env")
+	testutil.RequireIntegration(t, "PROXMOX_URI", "PROXMOX_USERNAME", "PROXMOX_PASSWORD")
 	user := os.Getenv("PROXMOX_USERNAME")
 	pass := os.Getenv("PROXMOX_PASSWORD")
 	rawURI := os.Getenv("PROXMOX_URI")

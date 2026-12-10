@@ -183,10 +183,17 @@ The server starts on `http://localhost:8080` (or the configured `PORT`).
 
 ## Testing
 
-Run the package test suite:
+Run the unit test suite (no infrastructure needed):
 
 ```bash
-go test -v ./...
+go test ./...
+```
+
+Integration tests talk to a real MongoDB, Redis and Proxmox and are skipped by default.
+To run them, point `.env` at a **non-production** environment and enable them:
+
+```bash
+LAB411_INTEGRATION=1 go test ./...
 ```
 
 Unit tests cover:

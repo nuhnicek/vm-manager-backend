@@ -5,12 +5,11 @@ import (
 	"os"
 	"testing"
 	"vm-manager-backend/cmd/main/bootstrap"
-
-	"github.com/joho/godotenv"
+	"vm-manager-backend/internal/testutil"
 )
 
 func TestProxmoxPoolNodes(t *testing.T) {
-	_ = godotenv.Load("../../.env")
+	testutil.RequireIntegration(t, "PROXMOX_URI", "PROXMOX_USERNAME", "PROXMOX_PASSWORD")
 	err, config := bootstrap.Enviroment()
 	if err != nil {
 		t.Fatalf("Enviroment failed: %v", err)

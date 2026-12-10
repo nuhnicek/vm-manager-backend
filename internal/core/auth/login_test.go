@@ -2,8 +2,10 @@ package auth_test
 
 import (
 	"context"
+	"os"
 	"testing"
 	"vm-manager-backend/internal/core/auth"
+	"vm-manager-backend/internal/testutil"
 	"vm-manager-backend/types"
 
 	"github.com/redis/go-redis/v9"
@@ -13,7 +15,8 @@ import (
 )
 
 func TestUserRoleTeacher(t *testing.T) {
-	mongoClient, err := mongo.Connect(options.Client().ApplyURI("mongodb://admin:Cisco123%40@10.0.10.51:27017/?authSource=admin"))
+	testutil.RequireIntegration(t, "MONGO_URI", "LAB411_TEST_TEACHER_UUID")
+	mongoClient, err := mongo.Connect(options.Client().ApplyURI(os.Getenv("MONGO_URI")))
 	if err != nil {
 		t.Fatalf("mongo connect failed: %v", err)
 	}
@@ -21,7 +24,7 @@ func TestUserRoleTeacher(t *testing.T) {
 
 	coll := mongoClient.Database("lab411").Collection("users")
 	var doc auth.UserDocument
-	err = coll.FindOne(context.Background(), bson.M{"uuid": "7c694cfa-66cd-4895-8ba0-676a0b559f59"}).Decode(&doc)
+	err = coll.FindOne(context.Background(), bson.M{"uuid": os.Getenv("LAB411_TEST_TEACHER_UUID")}).Decode(&doc)
 	if err != nil {
 		t.Fatalf("failed to find user: %v", err)
 	}
@@ -35,13 +38,18 @@ func TestUserRoleTeacher(t *testing.T) {
 }
 
 func TestLoginFlowWithTempUser(t *testing.T) {
-	mongoClient, err := mongo.Connect(options.Client().ApplyURI("mongodb://admin:Cisco123%40@10.0.10.51:27017/?authSource=admin"))
+	testutil.RequireIntegration(t, "MONGO_URI", "REDIS_URI")
+	mongoClient, err := mongo.Connect(options.Client().ApplyURI(os.Getenv("MONGO_URI")))
 	if err != nil {
 		t.Fatalf("mongo connect failed: %v", err)
 	}
 	defer mongoClient.Disconnect(context.Background())
 
-	rdb := redis.NewClient(&redis.Options{Addr: "10.0.10.55:6379"})
+	redisOpts, err := redis.ParseURL(os.Getenv("REDIS_URI"))
+	if err != nil {
+		t.Fatalf("invalid REDIS_URI: %v", err)
+	}
+	rdb := redis.NewClient(redisOpts)
 	defer rdb.Close()
 
 	conn := types.Conn{
