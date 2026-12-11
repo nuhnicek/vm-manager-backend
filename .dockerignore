@@ -1,0 +1,8 @@
+.git
+.github
+.env
+*.env.local
+deploy
+bin
+*.test
+*.out

@@ -19,3 +19,10 @@ Thumbs.db
 
 *.out
 *.test
+
+# Deployment secrets
+deploy/.env
+deploy/ssh/*
+!deploy/ssh/.gitkeep
+deploy/certs/*
+!deploy/certs/.gitkeep

@@ -1,0 +1,104 @@
+# Lab411 web deployment: students open https://<LAB411_DOMAIN> in a browser.
+#
+#   cd deploy
+#   cp .env.example .env   # fill in passwords, Proxmox and domain
+#   docker compose up -d --build
+#
+# Expects the vm-manager repository next to this one (../../vm-manager), or set FRONTEND_SRC.
+name: lab411
+
+services:
+  caddy:
+    build: ./caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      LAB411_DOMAIN: ${LAB411_DOMAIN:-localhost}
+      LAB411_TLS: ${LAB411_TLS:-internal}
+      LAB411_WAF_MODE: ${LAB411_WAF_MODE:-DetectionOnly}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+    networks:
+      - proxy
+
+  backend:
+    build:
+      context: ..
+      additional_contexts:
+        frontend: ${FRONTEND_SRC:-../../vm-manager/frontend}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: ":8080"
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:-lab411}:${MONGO_ROOT_PASSWORD}@mongo:27017/?authSource=admin
+      REDIS_URI: redis://:${REDIS_PASSWORD}@redis:6379/0
+      # Only Caddy (on the proxy network) may set X-Forwarded-For.
+      TRUSTED_PROXIES: 172.30.41.0/24
+    ports:
+      # External VNC clients (optional "VNC Klient" feature); set BACKEND_IP in .env.
+      - "5920-5999:5920-5999"
+    volumes:
+      # SSH key for configuring CVE lab containers on the Proxmox nodes (see README).
+      - ./ssh:/home/lab411/.ssh:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - proxy
+      - internal
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-lab411}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in deploy/.env}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in deploy/.env}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks:
+      - internal
+
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 172.30.41.0/24
+  internal:
+    internal: true
+
+volumes:
+  mongo-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

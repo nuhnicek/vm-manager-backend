@@ -184,6 +184,18 @@ The server starts on `http://localhost:8080` (or the configured `PORT`).
 
 ---
 
+## Web deployment
+
+To run Lab411 for a class without installing anything on lab PCs (students just open a URL),
+use the Docker Compose stack in [`deploy/`](deploy/README.md): the server with the web frontend
+built in, MongoDB, Redis, and Caddy for HTTPS, security headers and the Coraza web application
+firewall.
+
+```bash
+cd deploy && cp .env.example .env && $EDITOR .env
+docker compose up -d --build
+```
+
 ## Testing
 
 Run the unit test suite (no infrastructure needed):

@@ -8,7 +8,8 @@ import (
 )
 
 func main() {
-	router := gin.Default()
+	router := gin.New()
+	router.Use(bootstrap.RequestLogger(), gin.Recovery())
 	err, config := bootstrap.Initialize(router)
 
 	if err != nil {

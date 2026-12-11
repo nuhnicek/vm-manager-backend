@@ -1,0 +1,38 @@
+# Lab411 reverse proxy: HTTPS, security headers and the Coraza WAF in front of the server.
+# Settings come from deploy/.env (LAB411_DOMAIN, LAB411_TLS, LAB411_WAF_MODE).
+{
+	order coraza_waf first
+}
+
+{$LAB411_DOMAIN:localhost} {
+	tls {$LAB411_TLS:internal}
+	encode zstd gzip
+
+	# OWASP Core Rule Set. DetectionOnly logs what it would block; On blocks it.
+	coraza_waf {
+		load_owasp_crs
+		directives `
+			Include @coraza.conf-recommended
+			Include @crs-setup.conf.example
+			Include @owasp_crs/*.conf
+			SecRuleEngine {$LAB411_WAF_MODE:DetectionOnly}
+			SecRequestBodyAccess On
+			SecResponseBodyAccess Off
+			SecAuditEngine RelevantOnly
+			SecAuditLogFormat JSON
+			SecAuditLog /dev/stdout
+		`
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+	}
+
+	reverse_proxy backend:8080
+}
