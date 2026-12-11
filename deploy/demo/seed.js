@@ -12,4 +12,12 @@ const users = [
 for (const u of users) {
   db2.users.updateOne({ uuid: u.uuid }, { $setOnInsert: { uuid: u.uuid, email: u.email, role: u.role, password: sha(u.pw) } }, { upsert: true });
 }
+db2.classes.updateOne(
+  { id: 'demo-class-it3a' },
+  { $setOnInsert: {
+    id: 'demo-class-it3a', name: 'IT3A – Počítačové sítě', created_by: users[0].uuid, created_at: new Date(),
+    student_uuids: [users[1].uuid, users[2].uuid],
+  } },
+  { upsert: true },
+);
 print('demo users ready');
