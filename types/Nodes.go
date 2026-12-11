@@ -39,8 +39,8 @@ type NodeTelemetry struct {
 }
 
 type NodePlacementRequest struct {
-	RequiredRAMMB      int  `json:"required_ram_mb"`
-	RequiredTemplateID int  `json:"required_template_id"`
+	RequiredRAMMB      int    `json:"required_ram_mb"`
+	RequiredTemplateID int    `json:"required_template_id"`
 	PreferNodeID       string `json:"prefer_node_id,omitempty"`
 }
 
@@ -66,4 +66,3 @@ type NodePoolInterface interface {
 	RemoveNode(ctx context.Context, nodeID string) error
 	RefreshTelemetry(ctx context.Context)
 }
-

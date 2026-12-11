@@ -1897,6 +1897,47 @@ paths:
         '413':
           description: CSV larger than 256 KiB
 
+  /labs/instances/{id}/schedule:
+    put:
+      summary: Schedule a lab (stop at end of lesson, delete later)
+      description: >-
+        Replaces the schedule; null clears a time. A background job checks every minute.
+        Stopping and deleting are recorded in the audit log as lab.auto_stop / lab.auto_delete
+        with actor role "system". Students can start a stopped lab again afterwards.
+      tags: [Labs]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ends_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                delete_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+      responses:
+        '200':
+          description: Updated
+        '400':
+          description: Time in the past, more than 400 days ahead, or delete before end
+        '403':
+          description: Not a teacher
+        '404':
+          description: Lab not found
+
 components:
   securitySchemes:
     BearerAuth:
@@ -2669,6 +2710,19 @@ components:
         created_at:
           type: string
           format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: End of the lesson; the lab's machines are stopped at this time.
+        delete_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: The lab and its machines are deleted at this time. Must be after ends_at.
+        ended:
+          type: boolean
+          description: The end-of-lesson stop has run.
 
     DeployLabRequest:
       type: object
@@ -2684,6 +2738,16 @@ components:
         lab_prefix:
           type: string
           example: team1
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: End of the lesson; the lab's machines are stopped at this time. Teachers only.
+        delete_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: The lab and its machines are deleted at this time. Must be after ends_at. Teachers only.
 
     UserInfo:
       type: object

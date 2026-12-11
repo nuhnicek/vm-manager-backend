@@ -88,6 +88,9 @@ func Initialize(router *gin.Engine) (error, types.Config) {
 	}
 	RegisterRouter(router, conn)
 
+	// Stops labs at the end of the lesson and deletes them when their time is up.
+	labs.StartScheduler(context.Background(), conn, time.Minute, audit.NewMongoSink(conn.Mongo))
+
 	// Web deployment: serve the built frontend from the same origin as the API.
 	if dir := os.Getenv("FRONTEND_DIR"); dir != "" {
 		if err := web.ServeFrontend(router, dir); err != nil {

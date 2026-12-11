@@ -51,4 +51,9 @@ type LabInstance struct {
 	Status     string          `bson:"status" json:"status"`
 	VMs        []LabInstanceVM `bson:"vms" json:"vms"`
 	CreatedAt  time.Time       `bson:"created_at" json:"created_at"`
+	// Schedule (optional): machines are stopped at EndsAt (end of the lesson) and the
+	// whole lab is deleted at DeleteAt. Ended is set once the end-of-lesson stop ran.
+	EndsAt   *time.Time `bson:"ends_at,omitempty" json:"ends_at,omitempty"`
+	DeleteAt *time.Time `bson:"delete_at,omitempty" json:"delete_at,omitempty"`
+	Ended    bool       `bson:"ended,omitempty" json:"ended,omitempty"`
 }

@@ -3,6 +3,7 @@ package labs
 import (
 	"fmt"
 	"net/http"
+	"time"
 	"vm-manager-backend/internal/core/auth"
 	"vm-manager-backend/internal/core/labs"
 	"vm-manager-backend/types"
@@ -14,6 +15,34 @@ type deployLabBody struct {
 	TemplateID  string `json:"template_id"`
 	StudentUUID string `json:"student_uuid,omitempty"`
 	LabPrefix   string `json:"lab_prefix,omitempty"`
+	// Teachers only: stop the lab at EndsAt and delete it at DeleteAt (RFC 3339).
+	EndsAt   *time.Time `json:"ends_at,omitempty"`
+	DeleteAt *time.Time `json:"delete_at,omitempty"`
+}
+
+type scheduleBody struct {
+	EndsAt   *time.Time `json:"ends_at"`
+	DeleteAt *time.Time `json:"delete_at"`
+}
+
+// SetSchedule changes when a lab stops and is deleted (teachers only).
+func SetSchedule(conn types.Conn) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body scheduleBody
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body: " + err.Error()})
+			return
+		}
+		if err := labs.ValidateSchedule(body.EndsAt, body.DeleteAt, time.Now()); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if err := labs.SetSchedule(c.Request.Context(), conn, c.Param("id"), body.EndsAt, body.DeleteAt); err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "schedule updated"})
+	}
 }
 
 func DeployLab(conn types.Conn) gin.HandlerFunc {
@@ -30,6 +59,17 @@ func DeployLab(conn types.Conn) gin.HandlerFunc {
 		if body.TemplateID == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "template_id is required"})
 			return
+		}
+		hasSchedule := body.EndsAt != nil || body.DeleteAt != nil
+		if hasSchedule {
+			if r := c.GetString("role"); r != "teacher" && r != "admin" {
+				c.JSON(http.StatusForbidden, gin.H{"error": "only teachers can schedule labs"})
+				return
+			}
+			if err := labs.ValidateSchedule(body.EndsAt, body.DeleteAt, time.Now()); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
 		}
 
 		targetUserUUID := ""
@@ -54,6 +94,14 @@ func DeployLab(conn types.Conn) gin.HandlerFunc {
 			fmt.Printf("failed to deploy lab: %v\n", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
+		}
+
+		if hasSchedule {
+			if err := labs.SetSchedule(c.Request.Context(), conn, instance.ID, body.EndsAt, body.DeleteAt); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "lab deployed but scheduling failed: " + err.Error()})
+				return
+			}
+			instance.EndsAt, instance.DeleteAt = body.EndsAt, body.DeleteAt
 		}
 
 		c.JSON(http.StatusOK, instance)

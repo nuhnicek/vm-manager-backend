@@ -78,6 +78,7 @@ func RegisterRouter(router *gin.Engine, conn types.Conn) {
 	authed.POST("/labs/instances/:id/start", labs.StartInstance(conn))
 	authed.POST("/labs/instances/:id/stop", labs.StopInstance(conn))
 	authed.DELETE("/labs/instances/:id", labs.DeleteInstance(conn))
+	authed.PUT("/labs/instances/:id/schedule", middleware.RequireTeacher(conn), labs.SetSchedule(conn))
 
 	authed.GET("/teacher/students", middleware.RequireTeacher(conn), teacher.ListStudents(conn))
 	authed.POST("/teacher/students", middleware.RequireTeacher(conn), teacher.CreateStudent(conn))
