@@ -35,7 +35,7 @@ services:
       additional_contexts:
         frontend: ${FRONTEND_SRC:-../../vm-manager/frontend}
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LAB411_ENV_FILE:-.env}
     environment:
       PORT: ":8080"
       MONGO_URI: mongodb://${MONGO_ROOT_USER:-lab411}:${MONGO_ROOT_PASSWORD}@mongo:27017/?authSource=admin

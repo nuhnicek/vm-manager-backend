@@ -1,0 +1,39 @@
+# Demo mode: the full stack with a fake Proxmox and demo accounts, to try Lab411 without a lab.
+#
+#   cd deploy
+#   docker compose --env-file demo/demo.env -f docker-compose.yml -f demo/docker-compose.demo.yml up -d --build
+#
+# Then open https://localhost (accept the local certificate):
+#   teacher  ucitel@skola.cz      / Ucitel123!
+#   student  jan.novak@skola.cz   / Student123!   (also eva.mala@, petr.dvorak@)
+services:
+  fake-proxmox:
+    image: node:20-alpine
+    command: ["node", "/demo/fake-proxmox.js"]
+    volumes:
+      - ./demo:/demo:ro
+    networks:
+      - proxy
+
+  demo-seed:
+    image: mongo:7
+    restart: "no"
+    command: ["mongosh", "--quiet", "--host", "mongo", "-u", "${MONGO_ROOT_USER}", "-p", "${MONGO_ROOT_PASSWORD}", "--authenticationDatabase", "admin", "/demo/seed.js"]
+    volumes:
+      - ./demo:/demo:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - internal
+
+  backend:
+    environment:
+      PROXMOX_URI: http://fake-proxmox:8006/api2/json,http://fake-proxmox:8007/api2/json
+      PROXMOX_USERNAME: demo@pve
+      PROXMOX_PASSWORD: demo
+    depends_on:
+      fake-proxmox:
+        condition: service_started
+      demo-seed:
+        condition: service_completed_successfully

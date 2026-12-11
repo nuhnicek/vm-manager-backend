@@ -9,6 +9,26 @@ browser ──HTTPS──▶ Caddy (TLS, security headers, Coraza WAF) ──▶
                                                                    └─▶ Proxmox nodes
 ```
 
+## Try it without a lab (demo mode)
+
+Runs the full stack (HTTPS, WAF, server, databases) against a fake Proxmox with two nodes,
+templates and student machines, plus demo accounts:
+
+```bash
+cd deploy
+docker compose --env-file demo/demo.env -f docker-compose.yml -f demo/docker-compose.demo.yml up -d --build
+open https://localhost      # accept the local certificate warning
+```
+
+| Account | Password |
+|---|---|
+| `ucitel@skola.cz` (teacher) | `Ucitel123!` |
+| `jan.novak@skola.cz`, `eva.mala@skola.cz`, `petr.dvorak@skola.cz` | `Student123!` |
+
+Starting, stopping, creating from templates, deleting, networking and all teacher views work;
+VM consoles cannot connect because there are no real VMs. Machines reset when the
+`fake-proxmox` container restarts. Stop with the same command and `down -v` instead of `up …`.
+
 ## Requirements
 
 - A Linux server (VM is fine) with Docker and the Compose plugin, on a network that reaches the
