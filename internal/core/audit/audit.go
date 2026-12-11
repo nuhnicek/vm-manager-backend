@@ -81,15 +81,21 @@ var actions = map[string]string{
 	"POST /labs/instances/:id/stop":  "lab.stop",
 	"DELETE /labs/instances/:id":     "lab.delete",
 
-	"POST /teacher/students":                    "student.create",
-	"DELETE /teacher/students/:id":              "student.delete",
-	"POST /teacher/students/:id/reset-password": "student.reset_password",
-	"POST /teacher/vms/bulk-action":             "vm.bulk_action",
-	"POST /vms/templates/convert":               "template.convert",
-	"POST /vms/templates/clone-as-template":     "template.clone",
-	"POST /teacher/nodes":                       "node.register",
-	"DELETE /teacher/nodes/:id":                 "node.remove",
-	"POST /teacher/nodes/refresh":               "node.refresh",
+	"POST /teacher/students":                     "student.create",
+	"DELETE /teacher/students/:id":               "student.delete",
+	"POST /teacher/students/:id/reset-password":  "student.reset_password",
+	"POST /teacher/vms/bulk-action":              "vm.bulk_action",
+	"POST /vms/templates/convert":                "template.convert",
+	"POST /vms/templates/clone-as-template":      "template.clone",
+	"POST /teacher/classes":                      "class.create",
+	"PUT /teacher/classes/:id":                   "class.rename",
+	"DELETE /teacher/classes/:id":                "class.delete",
+	"POST /teacher/classes/:id/students":         "class.add_students",
+	"DELETE /teacher/classes/:id/students/:uuid": "class.remove_student",
+	"POST /teacher/classes/:id/import":           "class.import",
+	"POST /teacher/nodes":                        "node.register",
+	"DELETE /teacher/nodes/:id":                  "node.remove",
+	"POST /teacher/nodes/refresh":                "node.refresh",
 }
 
 // ActionFor returns the action name for a method and route, or "" if the request
@@ -188,7 +194,8 @@ func Sanitize(raw []byte) map[string]any {
 	return out
 }
 
-var sensitiveParts = []string{"pass", "secret", "token", "key", "clipboard", "text", "content", "data", "script"}
+// "csv" covers class roster imports, which may contain initial passwords.
+var sensitiveParts = []string{"pass", "secret", "token", "key", "clipboard", "text", "content", "data", "script", "csv"}
 
 func sensitive(key string) bool {
 	k := strings.ToLower(key)
@@ -236,6 +243,9 @@ func truncate(s string) string {
 func (e Event) TargetUserUUID() string {
 	if strings.HasPrefix(e.Action, "student.") && e.Params["id"] != "" {
 		return e.Params["id"]
+	}
+	if e.Action == "class.remove_student" && e.Params["uuid"] != "" {
+		return e.Params["uuid"]
 	}
 	if s, ok := e.Details["student_uuid"].(string); ok && s != "__ALL_STUDENTS__" {
 		return s

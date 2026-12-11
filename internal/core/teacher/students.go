@@ -120,6 +120,9 @@ func DeleteStudent(conn types.Conn, studentUUID string) error {
 	if res.DeletedCount == 0 {
 		return fmt.Errorf("student not found")
 	}
+	// Drop the deleted account from every class roster.
+	_, _ = conn.Mongo.Database("lab411").Collection("classes").UpdateMany(context.TODO(),
+		bson.M{"student_uuids": studentUUID}, bson.M{"$pull": bson.M{"student_uuids": studentUUID}})
 	return nil
 }
 

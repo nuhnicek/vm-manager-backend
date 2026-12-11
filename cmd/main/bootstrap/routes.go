@@ -6,6 +6,7 @@ import (
 	"vm-manager-backend/internal/delivery/handlers"
 	auditHandlers "vm-manager-backend/internal/delivery/handlers/audit"
 	"vm-manager-backend/internal/delivery/handlers/auth"
+	classHandlers "vm-manager-backend/internal/delivery/handlers/classes"
 	"vm-manager-backend/internal/delivery/handlers/labs"
 	"vm-manager-backend/internal/delivery/handlers/projects"
 	"vm-manager-backend/internal/delivery/handlers/teacher"
@@ -89,6 +90,14 @@ func RegisterRouter(router *gin.Engine, conn types.Conn) {
 	authed.POST("/vms/templates/clone-as-template", middleware.RequireTeacher(conn), vms.CloneVMAsTemplate(conn))
 
 	authed.GET("/teacher/audit", middleware.RequireTeacher(conn), auditHandlers.List(conn))
+
+	authed.GET("/teacher/classes", middleware.RequireTeacher(conn), classHandlers.List(conn))
+	authed.POST("/teacher/classes", middleware.RequireTeacher(conn), classHandlers.Create(conn))
+	authed.PUT("/teacher/classes/:id", middleware.RequireTeacher(conn), classHandlers.Rename(conn))
+	authed.DELETE("/teacher/classes/:id", middleware.RequireTeacher(conn), classHandlers.Delete(conn))
+	authed.POST("/teacher/classes/:id/students", middleware.RequireTeacher(conn), classHandlers.AddStudents(conn))
+	authed.DELETE("/teacher/classes/:id/students/:uuid", middleware.RequireTeacher(conn), classHandlers.RemoveStudent(conn))
+	authed.POST("/teacher/classes/:id/import", middleware.RequireTeacher(conn), classHandlers.Import(conn))
 
 	authed.GET("/teacher/nodes", middleware.RequireTeacher(conn), teacher.ListNodes(conn))
 	authed.POST("/teacher/nodes", middleware.RequireTeacher(conn), teacher.RegisterNode(conn))

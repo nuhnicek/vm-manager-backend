@@ -1691,6 +1691,212 @@ paths:
         '403':
           description: Not a teacher
 
+  /teacher/classes:
+    get:
+      summary: List classes
+      tags:
+      - Teacher Administration
+      security: &id001
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Classes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Class'
+    post:
+      summary: Create a class
+      tags:
+      - Teacher Administration
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Class'
+        '400':
+          description: Invalid name
+  /teacher/classes/{id}:
+    put:
+      summary: Rename a class
+      tags:
+      - Teacher Administration
+      security: *id001
+      parameters: &id002
+      - &id003
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: Renamed
+        '400':
+          description: Invalid input
+        '403':
+          description: Not a teacher
+        '404':
+          description: Class not found
+    delete:
+      summary: Delete a class (student accounts are kept)
+      tags:
+      - Teacher Administration
+      security: *id001
+      parameters: *id002
+      responses:
+        '200':
+          description: Deleted
+        '400':
+          description: Invalid input
+        '403':
+          description: Not a teacher
+        '404':
+          description: Class not found
+  /teacher/classes/{id}/students:
+    post:
+      summary: Add existing students to a class
+      tags:
+      - Teacher Administration
+      security: *id001
+      parameters: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                student_uuids:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Added
+        '400':
+          description: Invalid input
+        '403':
+          description: Not a teacher
+        '404':
+          description: Class not found
+  /teacher/classes/{id}/students/{uuid}:
+    delete:
+      summary: Remove a student from a class
+      tags:
+      - Teacher Administration
+      security: *id001
+      parameters:
+      - *id003
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Removed
+        '400':
+          description: Invalid input
+        '403':
+          description: Not a teacher
+        '404':
+          description: Class not found
+  /teacher/classes/{id}/import:
+    post:
+      summary: Import a roster (CSV) into a class
+      description: 'One student per line: `email` or `email,password` (comma, semicolon
+        or tab; optional header row; up to 500 rows). Missing accounts are created as
+        students with the given password or a generated 12-character one. The response
+        is the only place generated passwords appear. The CSV is never written to the
+        audit log.'
+      tags:
+      - Teacher Administration
+      security: *id001
+      parameters: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                csv:
+                  type: string
+                  example: 'email;heslo
+
+                    jan.novak@skola.cz;
+
+                    eva.mala@skola.cz;MojeHeslo123'
+      responses:
+        '200':
+          description: Import result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        email:
+                          type: string
+                        password:
+                          type: string
+                  added:
+                    type: array
+                    items:
+                      type: string
+                  already:
+                    type: array
+                    items:
+                      type: string
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        line:
+                          type: integer
+                        value:
+                          type: string
+                        reason:
+                          type: string
+        '400':
+          description: Invalid input
+        '403':
+          description: Not a teacher
+        '404':
+          description: Class not found
+        '413':
+          description: CSV larger than 256 KiB
+
 components:
   securitySchemes:
     BearerAuth:
@@ -2740,3 +2946,20 @@ components:
         duration_ms:
           type: integer
           description: 'For console sessions: how long the console was open.'
+
+    Class:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_by:
+          type: string
+        student_uuids:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time

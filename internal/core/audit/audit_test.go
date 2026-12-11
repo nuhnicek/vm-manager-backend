@@ -169,3 +169,10 @@ func TestTargetUserUUID(t *testing.T) {
 		}
 	}
 }
+
+func TestRosterCSVIsNeverStored(t *testing.T) {
+	d := Sanitize([]byte(`{"csv":"jan@skola.cz,TajneHeslo1"}`))
+	if d != nil {
+		t.Fatalf("roster CSV stored in audit details: %v", d)
+	}
+}
